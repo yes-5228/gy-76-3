@@ -89,7 +89,15 @@ export function AttendancePage({ students, teachers, onCreated }) {
   const handleFilterChange = (field, value) => {
     const next = { ...filters, [field]: value };
     setFilters(next);
-    debouncedApply(next);
+    const immediate = field === "student_id" || field === "teacher_id";
+    if (immediate) {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+      }
+      setAppliedFilters(next);
+    } else {
+      debouncedApply(next);
+    }
   };
 
   const applyThisMonth = () => {

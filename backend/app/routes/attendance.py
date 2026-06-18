@@ -70,9 +70,10 @@ def export_csv():
         ])
     writer.writerow(["", "", "", "合计", total_hours, ""])
 
+    csv_content = "\ufeff" + output.getvalue()
     filename = f"attendance_export_{date.today().isoformat()}.csv"
     return Response(
-        output.getvalue(),
+        csv_content,
         mimetype="text/csv; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
