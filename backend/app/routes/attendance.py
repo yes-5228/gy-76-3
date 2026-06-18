@@ -54,6 +54,7 @@ def create():
 def export_csv():
     filters = _parse_filters(request.args)
     records = list_attendance(filters)
+    total_hours = round(sum(float(item["hours"]) for item in records), 2)
 
     output = io.StringIO()
     writer = csv.writer(output)
@@ -67,6 +68,7 @@ def export_csv():
             record["hours"],
             record.get("note", ""),
         ])
+    writer.writerow(["", "", "", "合计", total_hours, ""])
 
     filename = f"attendance_export_{date.today().isoformat()}.csv"
     return Response(

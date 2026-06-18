@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { EmptyState } from "../components/EmptyState";
 
@@ -21,16 +21,28 @@ const initialFilters = {
   max_hours: "",
 };
 
+function getMonthRange() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const start = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  const end = `${year}-${String(month + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+  return { start, end };
+}
+
 export function AttendancePage({ students, teachers, onCreated }) {
   const [form, setForm] = useState(initialForm);
   const [filters, setFilters] = useState(initialFilters);
+  const [appliedFilters, setAppliedFilters] = useState(initialFilters);
   const [message, setMessage] = useState("");
   const [records, setRecords] = useState([]);
   const [totalHours, setTotalHours] = useState(0);
+  const debounceRef = useRef(null);
 
-  const loadRecords = async () => {
+  const loadRecords = async (target = appliedFilters) => {
     try {
-      const resp = await api.attendance(filters);
+      const resp = await api.attendance(target);
       setRecords(resp.records || []);
       setTotalHours(resp.total_hours || 0);
     } catch (error) {
@@ -39,8 +51,8 @@ export function AttendancePage({ students, teachers, onCreated }) {
   };
 
   useEffect(() => {
-    loadRecords();
-  }, [filters]);
+    loadRecords(appliedFilters);
+  }, [appliedFilters]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -65,17 +77,42 @@ export function AttendancePage({ students, teachers, onCreated }) {
     }));
   };
 
+  const debouncedApply = (nextFilters) => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+    debounceRef.current = setTimeout(() => {
+      setAppliedFilters(nextFilters);
+    }, 500);
+  };
+
   const handleFilterChange = (field, value) => {
-    setFilters((current) => ({ ...current, [field]: value }));
+    const next = { ...filters, [field]: value };
+    setFilters(next);
+    debouncedApply(next);
+  };
+
+  const applyThisMonth = () => {
+    const { start, end } = getMonthRange();
+    const next = { ...filters, start_date: start, end_date: end };
+    setFilters(next);
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+    setAppliedFilters(next);
   };
 
   const resetFilters = () => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
     setFilters(initialFilters);
+    setAppliedFilters(initialFilters);
   };
 
   const exportRecords = async () => {
     try {
-      const blob = await api.exportAttendance(filters);
+      const blob = await api.exportAttendance(appliedFilters);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -154,6 +191,7 @@ export function AttendancePage({ students, teachers, onCreated }) {
           <h2>签到记录</h2>
           <div className="heading-actions">
             <span>{records.length} 条 · {totalHours} 课时</span>
+            <button className="small-button month-button" type="button" onClick={applyThisMonth}>本月</button>
             <button className="small-button" type="button" onClick={exportRecords}>导出明细</button>
           </div>
         </div>

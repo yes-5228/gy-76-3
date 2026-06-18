@@ -376,6 +376,11 @@ textarea {
   white-space: nowrap;
 }
 
+.month-button {
+  background: #f4c430;
+  color: #102820;
+}
+
 @media (max-width: 900px) {
   .app-shell {
     grid-template-columns: 1fr;
