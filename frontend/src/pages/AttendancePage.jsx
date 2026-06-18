@@ -89,7 +89,7 @@ export function AttendancePage({ students, teachers, onCreated }) {
   const handleFilterChange = (field, value) => {
     const next = { ...filters, [field]: value };
     setFilters(next);
-    const immediate = field === "student_id" || field === "teacher_id";
+    const immediate = ["student_id", "teacher_id", "start_date", "end_date", "min_hours", "max_hours"].includes(field);
     if (immediate) {
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
