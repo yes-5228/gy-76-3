@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { EmptyState } from "../components/EmptyState";
 
@@ -11,9 +11,36 @@ const initialForm = {
   note: "",
 };
 
-export function AttendancePage({ students, teachers, attendance, onCreated }) {
+const initialFilters = {
+  student_id: "",
+  teacher_id: "",
+  course_name: "",
+  start_date: "",
+  end_date: "",
+  min_hours: "",
+  max_hours: "",
+};
+
+export function AttendancePage({ students, teachers, onCreated }) {
   const [form, setForm] = useState(initialForm);
+  const [filters, setFilters] = useState(initialFilters);
   const [message, setMessage] = useState("");
+  const [records, setRecords] = useState([]);
+  const [totalHours, setTotalHours] = useState(0);
+
+  const loadRecords = async () => {
+    try {
+      const resp = await api.attendance(filters);
+      setRecords(resp.records || []);
+      setTotalHours(resp.total_hours || 0);
+    } catch (error) {
+      setMessage(error.message);
+    }
+  };
+
+  useEffect(() => {
+    loadRecords();
+  }, [filters]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -22,6 +49,7 @@ export function AttendancePage({ students, teachers, attendance, onCreated }) {
       await api.checkIn(form);
       setForm(initialForm);
       await onCreated();
+      await loadRecords();
       setMessage("签到成功，课时已扣减");
     } catch (error) {
       setMessage(error.message);
@@ -35,6 +63,30 @@ export function AttendancePage({ students, teachers, attendance, onCreated }) {
       student_id: studentId,
       course_name: student?.course || current.course_name,
     }));
+  };
+
+  const handleFilterChange = (field, value) => {
+    setFilters((current) => ({ ...current, [field]: value }));
+  };
+
+  const resetFilters = () => {
+    setFilters(initialFilters);
+  };
+
+  const exportRecords = async () => {
+    try {
+      const blob = await api.exportAttendance(filters);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `attendance_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setMessage(error.message);
+    }
   };
 
   return (
@@ -100,18 +152,97 @@ export function AttendancePage({ students, teachers, attendance, onCreated }) {
       <section className="panel">
         <div className="panel-heading">
           <h2>签到记录</h2>
-          <span>{attendance.length} 条</span>
+          <div className="heading-actions">
+            <span>{records.length} 条 · {totalHours} 课时</span>
+            <button className="small-button" type="button" onClick={exportRecords}>导出明细</button>
+          </div>
         </div>
-        {attendance.length ? (
-          attendance.map((record) => (
-            <div className="table-row" key={record.id}>
-              <div>
-                <strong>{record.student_name}</strong>
-                <span>{record.checked_at} / {record.teacher_name} / {record.course_name}</span>
+
+        <div className="filter-bar">
+          <div className="filter-row">
+            <label>
+              学员
+              <select value={filters.student_id} onChange={(e) => handleFilterChange("student_id", e.target.value)}>
+                <option value="">全部</option>
+                {students.map((student) => (
+                  <option key={student.id} value={student.id}>{student.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              教师
+              <select value={filters.teacher_id} onChange={(e) => handleFilterChange("teacher_id", e.target.value)}>
+                <option value="">全部</option>
+                {teachers.map((teacher) => (
+                  <option key={teacher.id} value={teacher.id}>{teacher.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              课程
+              <input
+                type="text"
+                placeholder="课程名称"
+                value={filters.course_name}
+                onChange={(e) => handleFilterChange("course_name", e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="filter-row">
+            <label>
+              开始日期
+              <input
+                type="date"
+                value={filters.start_date}
+                onChange={(e) => handleFilterChange("start_date", e.target.value)}
+              />
+            </label>
+            <label>
+              结束日期
+              <input
+                type="date"
+                value={filters.end_date}
+                onChange={(e) => handleFilterChange("end_date", e.target.value)}
+              />
+            </label>
+            <label>
+              最小课时
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                placeholder="≥"
+                value={filters.min_hours}
+                onChange={(e) => handleFilterChange("min_hours", e.target.value)}
+              />
+            </label>
+            <label>
+              最大课时
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                placeholder="≤"
+                value={filters.max_hours}
+                onChange={(e) => handleFilterChange("max_hours", e.target.value)}
+              />
+            </label>
+            <button className="small-button filter-reset" type="button" onClick={resetFilters}>重置</button>
+          </div>
+        </div>
+
+        {records.length ? (
+          <div className="table-list">
+            {records.map((record) => (
+              <div className="table-row" key={record.id}>
+                <div>
+                  <strong>{record.student_name}</strong>
+                  <span>{record.checked_at} / {record.teacher_name} / {record.course_name}</span>
+                </div>
+                <b>{record.hours} 课时</b>
               </div>
-              <b>{record.hours} 课时</b>
-            </div>
-          ))
+            ))}
+          </div>
         ) : (
           <EmptyState text="暂无签到记录" />
         )}

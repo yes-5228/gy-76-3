@@ -29,14 +29,21 @@ export function App() {
 
   const refresh = async () => {
     setError("");
-    const [dashboard, students, teachers, attendance, reminders] = await Promise.all([
+    const [dashboard, students, teachers, attendanceResp, reminders] = await Promise.all([
       api.dashboard(),
       api.students(),
       api.teachers(),
       api.attendance(),
       api.reminders(),
     ]);
-    setData({ dashboard, students, teachers, attendance, reminders });
+    setData({
+      dashboard,
+      students,
+      teachers,
+      attendance: attendanceResp.records || [],
+      attendanceTotalHours: attendanceResp.total_hours || 0,
+      reminders,
+    });
   };
 
   useEffect(() => {
@@ -66,7 +73,6 @@ export function App() {
               <AttendancePage
                 students={data.students}
                 teachers={data.teachers}
-                attendance={data.attendance}
                 onCreated={refresh}
               />
             )}

@@ -4,11 +4,46 @@ from .validation import require_fields
 from ..storage import mutate, new_id, read_data
 
 
-def list_attendance():
+def list_attendance(filters=None):
     data = read_data()
     students = {student["id"]: student for student in data["students"]}
     teachers = {teacher["id"]: teacher for teacher in data["teachers"]}
-    return [_with_names(record, students, teachers) for record in sorted(data["attendance"], key=lambda item: item["checked_at"], reverse=True)]
+    records = sorted(data["attendance"], key=lambda item: item["checked_at"], reverse=True)
+
+    if filters:
+        records = _apply_filters(records, filters)
+
+    return [_with_names(record, students, teachers) for record in records]
+
+
+def _apply_filters(records, filters):
+    student_id = filters.get("student_id")
+    teacher_id = filters.get("teacher_id")
+    course_name = filters.get("course_name")
+    start_date = filters.get("start_date")
+    end_date = filters.get("end_date")
+    min_hours = filters.get("min_hours")
+    max_hours = filters.get("max_hours")
+
+    result = []
+    for record in records:
+        if student_id and record["student_id"] != student_id:
+            continue
+        if teacher_id and record["teacher_id"] != teacher_id:
+            continue
+        if course_name and course_name.lower() not in record["course_name"].lower():
+            continue
+        if start_date and record["checked_at"] < start_date:
+            continue
+        if end_date and record["checked_at"] > end_date:
+            continue
+        hours = float(record["hours"])
+        if min_hours is not None and hours < min_hours:
+            continue
+        if max_hours is not None and hours > max_hours:
+            continue
+        result.append(record)
+    return result
 
 
 def check_in(payload):
